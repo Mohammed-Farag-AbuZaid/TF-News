@@ -1,6 +1,7 @@
 // lib/pages/calendar_page.dart
-// Predictive Opportunity Calendar (/calendar) mined across 6 years of Egyptian student discussions.
+// Predictive 12-Month Scholarship & Admissions Calendar (/calendar).
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:tf_news/data/community_intelligence_service.dart';
 import 'package:tf_news/utils/ui/tf_minimal.dart';
 
@@ -12,149 +13,455 @@ class CalendarPage extends StatefulWidget {
 }
 
 class _CalendarPageState extends State<CalendarPage> {
-  static const String _all = 'All Categories';
-  late Future<List<CalendarProgram>> _future;
-  String _selectedCat = _all;
+  final TextEditingController _searchCtrl = TextEditingController();
+  List<CalendarProgram> _programs = const [];
+  bool _loading = true;
+  String _query = '';
+  String _category = 'All';
 
   @override
   void initState() {
     super.initState();
-    _future = CommunityIntelligenceService.loadCalendar();
+    CommunityIntelligenceService.loadCalendar().then((list) {
+      if (!mounted) return;
+      setState(() {
+        _programs = list;
+        _loading = false;
+      });
+    }).catchError((_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<String> _categories() {
+    final set = <String>{};
+    for (final p in _programs) {
+      if (p.category.trim().isNotEmpty) set.add(p.category.trim());
+    }
+    final list = set.toList()..sort();
+    return ['All', ...list];
+  }
+
+  List<CalendarProgram> _filtered() {
+    final q = _query.trim().toLowerCase();
+    return _programs.where((p) {
+      if (_category != 'All' && p.category.trim() != _category) return false;
+      if (q.isEmpty) return true;
+      return p.name.toLowerCase().contains(q) ||
+          p.category.toLowerCase().contains(q) ||
+          p.prepTriggerMonth.toLowerCase().contains(q) ||
+          p.peakMonths.any((m) => m.toLowerCase().contains(q));
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final filtered = _filtered();
+    final prepNowList = _programs
+        .where((p) => CommunityIntelligenceService.isPrepareNow(p, now))
+        .toList()
+      ..sort((a, b) => b.totalMentions.compareTo(a.totalMentions));
+    final categories = _categories();
+
     return TfPage(
       backLabel: 'Home',
-      slivers: (_, l) => [
-        l.gap(l.small ? 24 : 40),
+      slivers: (context, l) => [
+        l.gap(16),
         l.box(
           TfTitle(
-            title: 'Predictive Opportunity Calendar',
+            title: 'Predictive Preparation Calendar',
             subtitle:
-                'When Egypt scholarship, Olympiad, and research cohorts historically peak — showing the ideal month to start preparing 2–3 months ahead.',
+                'Track 40 recurring scholarships by two timelines: when to begin preparing (IELTS, essays, attestations) vs when official applications peak.',
             small: l.small,
           ),
         ),
-        l.gap(20),
-        FutureBuilder<List<CalendarProgram>>(
-          future: _future,
-          builder: (_, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
-              return l.box(const TfRowSkeletons(count: 6));
-            }
-            if (snap.hasError) {
-              return l.box(
-                TfEmpty(
-                  title: 'Could not load calendar',
-                  actionLabel: 'Retry',
-                  onAction: () => setState(() {
-                    _future = CommunityIntelligenceService.loadCalendar();
-                  }),
-                ),
-              );
-            }
-            final items = snap.data ?? const <CalendarProgram>[];
-            final cats = <String>{
-              for (final it in items) it.category,
-            }.toList()
-              ..sort();
-            final shown = items.where((it) {
-              return _selectedCat == _all || it.category == _selectedCat;
-            }).toList();
+        l.gap(14),
+        l.box(_explainerLegend()),
+        l.gap(16),
+        if (!_loading && _query.trim().isEmpty && _category == 'All' && prepNowList.isNotEmpty) ...[
+          l.box(_prepareNowHighlight(prepNowList, now)),
+          l.gap(20),
+        ],
+        l.box(_filterCard(categories, filtered.length)),
+        l.gap(14),
+        if (_loading)
+          l.box(const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ))
+        else if (filtered.isEmpty)
+          l.box(TfEmpty(
+            title: 'No matching programs in this calendar view.',
+            actionLabel: 'Reset filters',
+            onAction: () {
+              _searchCtrl.clear();
+              setState(() {
+                _query = '';
+                _category = 'All';
+              });
+            },
+          ))
+        else
+          l.rows(
+            filtered.length,
+            (_, i) => _CalendarRow(
+              program: filtered[i],
+              now: now,
+              prepNow: CommunityIntelligenceService.isPrepareNow(filtered[i], now),
+            ),
+          ),
+        l.gap(32),
+      ],
+    );
+  }
 
-            return SliverMainAxisGroup(
-              slivers: [
-                if (cats.isNotEmpty) ...[
-                  l.box(
-                    TfTabs(
-                      items: [_all, ...cats],
-                      selected: _selectedCat,
-                      onSelected: (v) => setState(() => _selectedCat = v),
-                    ),
-                  ),
-                  l.gap(10),
-                ],
-                l.box(
-                  const Divider(height: 1, thickness: 0.5, color: tfHair),
+  Widget _explainerLegend() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: tfPaper,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tfHair),
+      ),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: tfTealSoft,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: tfTealBorder),
                 ),
-                l.rows(shown.length, (_, i) {
-                  final p = shown[i];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                child: const Text(
+                  'Start Prep',
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: tfGood,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Month to start English tests, essays & paperwork',
+                style: TextStyle(fontSize: 12.5, color: tfMuted),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: tfTile,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: tfHair),
+                ),
+                child: const Text(
+                  'Peak Months',
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: tfInk,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'When official portals & student calls open',
+                style: TextStyle(fontSize: 12.5, color: tfMuted),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _prepareNowHighlight(List<CalendarProgram> prepNowList, DateTime now) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: tfTealSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tfTealBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Prepare Right Now (This & Next Month)',
+            style: TextStyle(
+              fontFamily: 'Bricolage Grotesque',
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: tfGood,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'These recurring scholarships enter their early preparation window right now based on multi-year Egyptian applicant activity.',
+            style: TextStyle(fontSize: 13, color: tfInk, height: 1.45),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final p in prepNowList.take(6))
+                InkWell(
+                  onTap: () => Get.toNamed(
+                    '/advisor',
+                    arguments:
+                        'Build an early action checklist for an Egyptian student preparing now for ${p.name} (start prep: ${p.prepTriggerMonth}, peak months: ${p.peakMonths.join(", ")}).',
+                  ),
+                  borderRadius: BorderRadius.circular(9),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: tfPaper,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: tfTealBorder),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (p.prepTriggerMonth.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: tfTealSoft,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: tfTealBorder),
-                                ),
-                                child: Text(
-                                  'Start Prep: ${p.prepTriggerMonth}',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: tfGood,
-                                  ),
-                                ),
-                              ),
-                            if (p.peakMonths.isNotEmpty)
-                              Text(
-                                'Peak: ${p.peakMonths.join(', ')}',
-                                style: const TextStyle(fontSize: 12, color: tfMuted),
-                              ),
-                            Text(
-                              '${p.totalMentions} mentions · ${p.activeYears}y',
-                              style: const TextStyle(fontSize: 12, color: tfMuted),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
                         Text(
                           p.name,
                           style: const TextStyle(
-                            fontSize: 17,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: tfInk,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
-                          p.category,
-                          style: const TextStyle(fontSize: 13, color: tfMuted),
-                        ),
-                        if (p.topUrls.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          InkWell(
-                            onTap: () => CommunityIntelligenceService.openUrl(p.topUrls.first),
-                            child: Text(
-                              p.topUrls.first,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: tfNavy,
-                                decoration: TextDecoration.underline,
-                              ),
-                            ),
+                          'Start Prep: ${p.prepTriggerMonth} · Peak: ${p.peakMonths.join(", ")}',
+                          style: const TextStyle(
+                            fontFamily: 'JetBrains Mono',
+                            fontSize: 11,
+                            color: tfGood,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
+                        ),
                       ],
                     ),
-                  );
-                }),
-              ],
-            );
-          },
-        ),
-      ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterCard(List<String> categories, int shownCount) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: tfPaper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tfHair),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TfSearch(
+            controller: _searchCtrl,
+            hint: 'Filter by program name, category, or month (e.g. Jan, Germany, STEM)...',
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final cat in categories)
+                InkWell(
+                  onTap: () => setState(() => _category = cat),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _category == cat ? tfNavy : tfTile,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _category == cat ? tfNavy : tfHair,
+                      ),
+                    ),
+                    child: Text(
+                      cat,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _category == cat ? Colors.white : tfInk,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Text(
+                'Showing $shownCount of ${_programs.length} programs',
+                style: const TextStyle(
+                  fontFamily: 'JetBrains Mono',
+                  fontSize: 11.5,
+                  color: tfMuted,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CalendarRow extends StatelessWidget {
+  final CalendarProgram program;
+  final DateTime now;
+  final bool prepNow;
+  const _CalendarRow({
+    required this.program,
+    required this.now,
+    required this.prepNow,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final peakText = program.peakMonths.isEmpty
+        ? 'Check official portal'
+        : program.peakMonths.join(' · ');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: tfPaper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: prepNow ? tfTealBorder : tfHair),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A161A22), blurRadius: 4, offset: Offset(0, 1)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                program.name,
+                style: const TextStyle(
+                  fontFamily: 'Bricolage Grotesque',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: tfInk,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: tfTile,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: tfHair),
+                ),
+                child: Text(
+                  program.category,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: tfInk,
+                  ),
+                ),
+              ),
+              if (program.prepTriggerMonth.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: prepNow ? tfTealSoft : const Color(0xFFFAF9F6),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: prepNow ? tfTealBorder : tfHair),
+                  ),
+                  child: Text(
+                    prepNow
+                        ? 'Start Prep Now (${program.prepTriggerMonth})'
+                        : 'Start Prep: ${program.prepTriggerMonth}',
+                    style: TextStyle(
+                      fontFamily: 'JetBrains Mono',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: prepNow ? tfGood : tfNavy,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Peak Months: $peakText  ·  ${program.totalMentions} Egyptian community discussions across ${program.activeYears} years',
+            style: const TextStyle(fontSize: 13.5, color: tfMuted),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: () => Get.toNamed(
+                  '/advisor',
+                  arguments:
+                      'Build a preparation checklist for an Egyptian student applying to ${program.name} (Start Prep: ${program.prepTriggerMonth}, Peak: $peakText). Include language tests, document requirements, and common pitfalls.',
+                ),
+                icon: const Icon(Icons.auto_awesome_outlined, size: 15, color: tfNavy),
+                label: const Text(
+                  'Ask how to prepare →',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: tfNavy,
+                  ),
+                ),
+              ),
+              for (final u in program.topUrls.take(2))
+                InkWell(
+                  onTap: () => CommunityIntelligenceService.openUrl(u),
+                  child: Text(
+                    u,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: tfMuted,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

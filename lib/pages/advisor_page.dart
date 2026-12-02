@@ -1,6 +1,9 @@
 // lib/pages/advisor_page.dart
 // Bilingual Hybrid RAG Advisor (/advisor) connected to https://n8n.tfunions.com/tf-rag
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:get/get.dart';
 import 'package:tf_news/data/community_intelligence_service.dart';
 import 'package:tf_news/utils/ui/tf_minimal.dart';
 
@@ -12,17 +15,70 @@ class AdvisorPage extends StatefulWidget {
 }
 
 class _AdvisorPageState extends State<AdvisorPage> {
-  static const List<String> _samples = [
-    'ازاي اجيب 7.5 في الايلتس وانا مش معايا فلوس كورس؟',
-    'موقف التجنيد وتصريح السفر لو جالي قبول منحة برا مصر؟',
-    'Does MIT offer need-blind full financial aid for Egyptians?',
-    'How do Egyptian high school students qualify for Regeneron ISEF?',
-  ];
-
   final TextEditingController _ctrl = TextEditingController();
   bool _loading = false;
+  bool _copied = false;
   String? _error;
   RagAskResponse? _res;
+
+  String _lang = 'auto';
+  String _stage = '';
+  String _goal = '';
+
+  static const _starters = [
+    (
+      'IELTS & Onsi Sawiris prep',
+      'What IELTS score, essays, and Egyptian military/graduation documents are needed for Onsi Sawiris and Chevening scholarships?',
+    ),
+    (
+      'أخطاء التقديم في المنح',
+      'ما هي أهم أخطاء الطلاب المصريين في التقديم على المنح والقبول الجامعي وكيف أتجنبها؟',
+    ),
+    (
+      'Need-blind vs tuition waivers',
+      'Compare US need-blind financial aid vs European tuition-free public universities for an Egyptian STEM undergraduate.',
+    ),
+    (
+      'Blocked portals & Visa prep',
+      'ما هي العقبات الشائعة للطلاب المصريين في التحويلات البنكية، التصديقات (MOFA)، وفيزا الدراسة؟',
+    ),
+  ];
+
+  static const _langs = [
+    ('auto', 'Auto detect'),
+    ('ar', 'العربية'),
+    ('en', 'English'),
+  ];
+
+  static const _stages = [
+    ('', 'Any stage'),
+    ('high_school', 'High School'),
+    ('undergrad', 'Undergraduate'),
+    ('grad', 'Master / PhD'),
+  ];
+
+  static const _goals = [
+    ('', 'Any goal'),
+    ('full_scholarship', 'Full Scholarship'),
+    ('admissions', 'Admissions'),
+    ('research', 'Research / Exchange'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final arg = Get.arguments;
+    final paramQ = Get.parameters['q'];
+    final initial = arg is String && arg.trim().isNotEmpty
+        ? arg.trim()
+        : (paramQ != null && paramQ.trim().isNotEmpty ? paramQ.trim() : '');
+    if (initial.isNotEmpty) {
+      _ctrl.text = initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ask(initial);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -32,359 +88,672 @@ class _AdvisorPageState extends State<AdvisorPage> {
 
   Future<void> _ask([String? overrideQuery]) async {
     final q = (overrideQuery ?? _ctrl.text).trim();
-    if (q.length < 2) return;
+    if (q.isEmpty || _loading) return;
     if (overrideQuery != null) {
-      _ctrl.text = q;
+      _ctrl.text = overrideQuery;
     }
     setState(() {
       _loading = true;
       _error = null;
+      _copied = false;
     });
     try {
-      final out = await CommunityIntelligenceService.askAdvisor(q);
+      final res = await CommunityIntelligenceService.askAdvisor(
+        q,
+        lang: _lang,
+        stage: _stage,
+        goal: _goal,
+      );
       if (!mounted) return;
       setState(() {
-        _res = out;
+        _res = res;
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not reach the RAG Advisor right now. Try again shortly.';
+        _error = 'Could not reach the RAG Advisor right now. Please retry.';
         _loading = false;
       });
     }
   }
 
+  Future<void> _copyAnswer(String answer) async {
+    await Clipboard.setData(ClipboardData(text: answer));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isRtl = _res?.lang == 'ar';
     return TfPage(
       backLabel: 'Home',
-      slivers: (_, l) => [
-        l.gap(l.small ? 24 : 40),
+      slivers: (context, l) => [
+        l.gap(16),
         l.box(
           TfTitle(
-            title: 'Ask TF Bilingual Advisor',
+            title: 'Bilingual AI Admissions Advisor',
             subtitle:
-                'Search across 118,432 verified official & student community chunks in Arabic or English — strictly separating official rules from peer tips.',
+                'Ask in Arabic or English. Answers synthesize 118,432 indexed community messages, verified Egyptian playbooks, myth checks, and official scholarship portals.',
             small: l.small,
           ),
         ),
+        l.gap(12),
+        l.box(_evidenceLegend()),
         l.gap(16),
-        l.box(
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: tfPaper,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: tfHair),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: _ctrl,
-                  minLines: 2,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _ask(),
-                  style: const TextStyle(fontSize: 14.5, color: tfInk),
-                  decoration: InputDecoration(
-                    hintText:
-                        'اكتب سؤالك بالعربي أو الإنجليزي (مثال: شروط منحة Chevening أو التقديم على ISEF)...',
-                    hintStyle: const TextStyle(fontSize: 13.5, color: tfMuted),
-                    filled: true,
-                    fillColor: tfCanvas,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: tfHair),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: tfHair),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(color: tfNavy, width: 1.4),
+        l.box(_queryCard()),
+        l.gap(16),
+        if (_loading) l.box(_loadingCard()),
+        if (_error != null)
+          l.box(
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(fontSize: 13.5, color: tfUrgent),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final s in _samples)
-                      InkWell(
-                        onTap: _loading ? null : () => _ask(s),
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: tfTile,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: tfHair),
-                          ),
-                          child: Text(
-                            s.length > 48 ? '${s.substring(0, 48)}...' : s,
-                            style: const TextStyle(fontSize: 12, color: tfMuted),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    ElevatedButton(
-                      onPressed: _loading ? null : _ask,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: tfNavy,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: Text(_loading ? 'Searching 118k+ chunks...' : 'Ask Advisor →'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => CommunityIntelligenceService.openUrl(
-                          'https://guides.tfunions.com/blind-spots'),
-                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
-                      label: const Text('5-Tap Blind-Spot Radar & PDF'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: tfNavy,
-                        side: const BorderSide(color: tfHair),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  TfTextAction(label: 'Retry', onPressed: () => _ask()),
+                ],
+              ),
             ),
           ),
-        ),
-        if (_loading) ...[
-          l.gap(16),
-          l.box(const TfRowSkeletons(count: 3)),
+        if (_res != null) ...[
+          l.box(_answerCard(_res!, isRtl)),
+          if (_res!.citations.isNotEmpty) ...[
+            l.gap(16),
+            l.box(_citationsCard(_res!.citations)),
+          ],
+          if (_res!.unknownUnknowns.isNotEmpty) ...[
+            l.gap(16),
+            l.box(_blindSpotsCard(_res!.unknownUnknowns, isRtl)),
+          ],
         ],
-        if (_error != null) ...[
-          l.gap(16),
-          l.box(
-            TfEmpty(
-              title: 'Connection delayed',
-              message: _error,
-              actionLabel: 'Retry',
-              onAction: _ask,
-            ),
-          ),
-        ],
-        if (_res != null && !_loading) ..._buildResults(l, _res!),
+        l.gap(32),
       ],
     );
   }
 
-  List<Widget> _buildResults(TfLayout l, RagAskResponse r) {
-    final isAr = r.lang == 'ar';
-    return [
-      l.gap(20),
-      l.box(
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: tfPaper,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: tfHair),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _evidenceLegend() {
+    const tiers = [
+      ('Tier 1', 'Official Portals & FAQs'),
+      ('Tier 2', 'Egyptian Applicant Reality'),
+      ('Tier 3', 'Myth-Busting & Blind Spots'),
+      ('Tier 4', '118,432 Telegram & WhatsApp Posts'),
+    ];
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final t in tiers)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: tfPaper,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: tfHair),
+            ),
+            child: RichText(
+              text: TextSpan(
+                style: const TextStyle(fontSize: 12, color: tfMuted),
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: tfTealSoft,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: tfTealBorder),
-                    ),
-                    child: Text(
-                      'Hybrid RAG · ${r.modelUsed}',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: tfGood,
-                      ),
+                  TextSpan(
+                    text: '${t.$1}: ',
+                    style: const TextStyle(
+                      fontFamily: 'JetBrains Mono',
+                      fontWeight: FontWeight.w700,
+                      color: tfNavy,
                     ),
                   ),
-                  if (r.totalMs > 0)
-                    Text(
-                      '${r.totalMs} ms',
-                      style: const TextStyle(fontSize: 12, color: tfMuted),
-                    ),
+                  TextSpan(text: t.$2),
                 ],
               ),
-              const SizedBox(height: 14),
-              Directionality(
-                textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
-                child: SelectableText(
-                  r.answer,
-                  style: const TextStyle(fontSize: 14.5, color: tfInk, height: 1.7),
-                ),
-              ),
-            ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _loadingCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: tfPaper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tfHair),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LinearProgressIndicator(
+            color: tfNavy,
+            backgroundColor: tfTile,
+            minHeight: 4,
+          ),
+          SizedBox(height: 12),
+          Text(
+            'Searching 118,432 community posts, verifying official citations, and checking Egyptian applicant blind spots — typically takes 12–20 seconds...',
+            style: TextStyle(fontSize: 13.5, color: tfMuted, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterGroup(
+    String label,
+    List<(String, String)> options,
+    String current,
+    ValueChanged<String> onChanged,
+  ) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$label:',
+          style: const TextStyle(
+            fontFamily: 'JetBrains Mono',
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: tfMuted,
           ),
         ),
-      ),
-      if (r.unknownUnknowns.isNotEmpty) ...[
-        l.gap(18),
-        l.box(const AdSectionLabel(text: 'Proactive Unknown Unknowns')),
-        l.gap(10),
-        l.box(
-          Column(
-            children: [
-              for (final b in r.unknownUnknowns)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFBF6EE),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFEBD4B0)),
+        const SizedBox(width: 6),
+        for (final opt in options) ...[
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: InkWell(
+              onTap: () => onChanged(opt.$1),
+              borderRadius: BorderRadius.circular(7),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: current == opt.$1 ? tfNavy : tfTile,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: current == opt.$1 ? tfNavy : tfHair,
                   ),
-                  child: Directionality(
-                    textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isAr && b.titleAr.isNotEmpty ? b.titleAr : b.titleEn,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: tfInk,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          isAr && b.trapAr.isNotEmpty ? b.trapAr : b.trapEn,
-                          style: const TextStyle(fontSize: 13.5, color: tfMuted, height: 1.5),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          isAr && b.earlyActionAr.isNotEmpty ? b.earlyActionAr : b.earlyActionEn,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: tfGood,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
+                ),
+                child: Text(
+                  opt.$2,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: current == opt.$1 ? Colors.white : tfInk,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _queryCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: tfPaper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tfHair),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A161A22), blurRadius: 4, offset: Offset(0, 1)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 14,
+            runSpacing: 10,
+            children: [
+              _filterGroup('Lang', _langs, _lang, (v) => setState(() => _lang = v)),
+              _filterGroup('Stage', _stages, _stage, (v) => setState(() => _stage = v)),
+              _filterGroup('Goal', _goals, _goal, (v) => setState(() => _goal = v)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _ctrl,
+            minLines: 2,
+            maxLines: 5,
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => _ask(),
+            style: const TextStyle(fontSize: 14.5, color: tfInk, height: 1.5),
+            decoration: InputDecoration(
+              hintText:
+                  'Ask in Arabic or English — e.g. "How do I prepare for Chevening from Egypt?" or "شروط منحة ساويرس وتفاصيل الأيلتس"',
+              hintStyle: const TextStyle(fontSize: 13.5, color: tfMuted),
+              filled: true,
+              fillColor: tfCanvas,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: tfHair),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: tfHair),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: tfAccent, width: 1.5),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              ElevatedButton.icon(
+                onPressed: _loading ? null : () => _ask(),
+                icon: Icon(
+                  _loading ? Icons.hourglass_top_rounded : Icons.auto_awesome_outlined,
+                  size: 17,
+                ),
+                label: Text(_loading ? 'Synthesizing answer...' : 'Ask Advisor'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: tfNavy,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (_ctrl.text.trim().isNotEmpty && !_loading) ...[
+                const SizedBox(width: 10),
+                TextButton(
+                  onPressed: () {
+                    _ctrl.clear();
+                    setState(() {});
+                  },
+                  child: const Text('Clear', style: TextStyle(color: tfMuted)),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Popular starting questions',
+            style: TextStyle(
+              fontFamily: 'JetBrains Mono',
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: tfMuted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in _starters)
+                ActionChip(
+                  onPressed: _loading ? null : () => _ask(s.$2),
+                  backgroundColor: tfTile,
+                  side: const BorderSide(color: tfHair),
+                  label: Text(
+                    s.$1,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: tfInk,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  MarkdownStyleSheet _markdownStyle(bool isRtl) {
+    final base = TextStyle(
+      fontSize: 14.5,
+      color: tfInk,
+      height: isRtl ? 1.85 : 1.65,
+    );
+    return MarkdownStyleSheet(
+      p: base,
+      pPadding: const EdgeInsets.only(bottom: 10),
+      h1: const TextStyle(
+        fontFamily: 'Bricolage Grotesque',
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        color: tfInk,
+        height: 1.3,
+      ),
+      h2: const TextStyle(
+        fontFamily: 'Bricolage Grotesque',
+        fontSize: 17.5,
+        fontWeight: FontWeight.w700,
+        color: tfNavy,
+        height: 1.35,
+      ),
+      h3: const TextStyle(
+        fontFamily: 'Bricolage Grotesque',
+        fontSize: 15.5,
+        fontWeight: FontWeight.w700,
+        color: tfInk,
+        height: 1.4,
+      ),
+      h1Padding: const EdgeInsets.only(top: 10, bottom: 6),
+      h2Padding: const EdgeInsets.only(top: 12, bottom: 6),
+      h3Padding: const EdgeInsets.only(top: 10, bottom: 4),
+      strong: const TextStyle(fontWeight: FontWeight.w700, color: tfInk),
+      em: const TextStyle(fontStyle: FontStyle.italic, color: tfInk),
+      listBullet: const TextStyle(
+        fontSize: 14.5,
+        fontWeight: FontWeight.w700,
+        color: tfGood,
+      ),
+      listIndent: 20,
+      a: const TextStyle(
+        color: tfNavy,
+        fontWeight: FontWeight.w600,
+        decoration: TextDecoration.underline,
+      ),
+      code: const TextStyle(
+        fontFamily: 'JetBrains Mono',
+        fontSize: 12.5,
+        color: tfNavy,
+        backgroundColor: tfTile,
+      ),
+      blockquote: const TextStyle(
+        fontSize: 14,
+        color: tfMuted,
+        height: 1.55,
+      ),
+      blockquotePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      blockquoteDecoration: BoxDecoration(
+        color: const Color(0xFFFAF9F6),
+        borderRadius: BorderRadius.circular(8),
+        border: Border(
+          left: isRtl ? BorderSide.none : const BorderSide(color: tfAccent, width: 3),
+          right: isRtl ? const BorderSide(color: tfAccent, width: 3) : BorderSide.none,
         ),
-      ],
-      if (r.citations.isNotEmpty) ...[
-        l.gap(18),
-        l.box(const AdSectionLabel(text: 'Grounded Citations & Verified Links')),
-        l.gap(10),
-        l.box(
-          Column(
+      ),
+    );
+  }
+
+  Widget _answerCard(RagAskResponse r, bool isRtl) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: tfPaper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tfHair),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A161A22), blurRadius: 4, offset: Offset(0, 1)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              for (final c in r.citations)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: tfPaper,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: tfHair),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: tfTealSoft,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: tfTealBorder),
+                ),
+                child: Text(
+                  'Grounded Brief · ${r.citations.length} citations',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: tfGood,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+              ),
+              Text(
+                '${r.modelUsed} · ${(r.totalMs / 1000).toStringAsFixed(1)}s',
+                style: const TextStyle(
+                  fontFamily: 'JetBrains Mono',
+                  fontSize: 11.5,
+                  color: tfMuted,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => _copyAnswer(r.answer),
+                icon: Icon(
+                  _copied ? Icons.check_rounded : Icons.copy_rounded,
+                  size: 14,
+                  color: tfNavy,
+                ),
+                label: Text(
+                  _copied ? 'Copied' : 'Copy brief',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: tfNavy,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Divider(height: 1, thickness: 0.7, color: tfHair),
+          const SizedBox(height: 14),
+          Directionality(
+            textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+            child: MarkdownBody(
+              data: r.answer,
+              selectable: true,
+              onTapLink: (_, href, _) {
+                if (href != null) {
+                  CommunityIntelligenceService.openUrl(href);
+                }
+              },
+              styleSheet: _markdownStyle(isRtl),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _citationsCard(List<RagCitation> citations) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: tfPaper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tfHair),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Verified Evidence & Community Sources (${citations.length})',
+            style: const TextStyle(
+              fontFamily: 'Bricolage Grotesque',
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: tfInk,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Sources retrieved from the TF Unions RAG index supporting the brief above.',
+            style: TextStyle(fontSize: 12.5, color: tfMuted),
+          ),
+          const SizedBox(height: 12),
+          for (final c in citations)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: tfCanvas,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: tfHair),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: tfPaper,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: tfHair),
+                        ),
+                        child: Text(
+                          '[${c.rank}] ${c.tierBadge}',
+                          style: const TextStyle(
+                            fontFamily: 'JetBrains Mono',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: tfNavy,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          c.sourceName,
+                          style: const TextStyle(fontSize: 12, color: tfMuted),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (c.title.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      c.title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: tfInk,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                    c.excerpt,
+                    style: const TextStyle(fontSize: 13, color: tfMuted, height: 1.5),
+                  ),
+                  if (c.urls.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      children: [
+                        for (final u in c.urls.take(2))
+                          InkWell(
+                            onTap: () => CommunityIntelligenceService.openUrl(u),
+                            child: Text(
+                              u,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: tfNavy,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _blindSpotsCard(List<RagBlindSpot> spots, bool isRtl) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBF6EE),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFEBD4B0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Egyptian Applicant Blind Spots & Traps',
+            style: TextStyle(
+              fontFamily: 'Bricolage Grotesque',
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: tfInk,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Common administrative, portal, and documentation bottlenecks reported by past Egyptian applicants.',
+            style: TextStyle(fontSize: 12.5, color: tfMuted),
+          ),
+          const SizedBox(height: 12),
+          for (final b in spots)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Directionality(
+                textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isRtl && b.titleAr.isNotEmpty ? b.titleAr : b.titleEn,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF92400E),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      isRtl && b.trapAr.isNotEmpty ? b.trapAr : b.trapEn,
+                      style: const TextStyle(fontSize: 13.5, color: tfInk, height: 1.5),
+                    ),
+                    if ((isRtl ? b.earlyActionAr : b.earlyActionEn).isNotEmpty) ...[
+                      const SizedBox(height: 3),
                       Text(
-                        '[${c.rank}] ${c.tierBadge}',
+                        isRtl
+                            ? 'الحل المبكر: ${b.earlyActionAr}'
+                            : 'Early move: ${b.earlyActionEn}',
                         style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                           color: tfGood,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        c.title,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: tfInk,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        c.excerpt,
-                        style: const TextStyle(fontSize: 13, color: tfMuted, height: 1.5),
-                      ),
-                      if (c.urls.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 6,
-                          children: [
-                            for (final u in c.urls.take(2))
-                              InkWell(
-                                onTap: () => CommunityIntelligenceService.openUrl(u),
-                                child: Text(
-                                  u,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: tfNavy,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
-            ],
-          ),
-        ),
-      ],
-    ];
-  }
-}
-
-class AdSectionLabel extends StatelessWidget {
-  final String text;
-  const AdSectionLabel({super.key, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontFamily: 'Bricolage Grotesque',
-        fontSize: 21,
-        fontWeight: FontWeight.w700,
-        color: tfInk,
-        letterSpacing: -0.4,
+              ),
+            ),
+        ],
       ),
     );
   }

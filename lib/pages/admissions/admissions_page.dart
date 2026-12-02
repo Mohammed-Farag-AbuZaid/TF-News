@@ -104,7 +104,7 @@ class _AdmissionsPageState extends State<AdmissionsPage> {
           l.box(TfTitle(
             title: 'Scholarships\n& Admissions',
             subtitle:
-                'Every way to fund your studies at the top universities, copied from official sources.',
+                'Every way to fund your studies at 1,500+ top universities, backed by official sources and verified Egyptian student insights.',
             small: l.small,
           )),
           l.gap(28),
@@ -163,6 +163,14 @@ class _AdmissionsPageState extends State<AdmissionsPage> {
             onTap: () => Get.toNamed('/study/programs',
                 arguments: const {'regions': ['Europe']}),
           )),
+          l.box(AdRow(
+            title: 'Ask Bilingual AI Advisor (Arabic & English)',
+            onTap: () => Get.toNamed('/advisor'),
+          )),
+          l.box(AdRow(
+            title: '12-Month Scholarship Prep Calendar',
+            onTap: () => Get.toNamed('/calendar'),
+          )),
         ];
       },
     );
@@ -182,37 +190,41 @@ class _PathTile extends StatelessWidget {
       label: '$title. $body',
       excludeSemantics: true,
       child: Material(
-        color: tfTile,
-        borderRadius: BorderRadius.circular(20),
+        color: tfPaper,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: tfHair),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          hoverColor: const Color(0x0A000000),
+          hoverColor: const Color(0x061B365D),
           child: Padding(
-            padding: const EdgeInsets.all(28),
+            padding: const EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
                     style: const TextStyle(
+                        fontFamily: 'Bricolage Grotesque',
                         color: tfInk,
                         fontWeight: FontWeight.w700,
-                        fontSize: 24,
-                        letterSpacing: -0.5)),
+                        fontSize: 22,
+                        letterSpacing: -0.4)),
                 const SizedBox(height: 8),
                 Text(body,
                     style: const TextStyle(
-                        color: tfMuted, fontSize: 15, height: 1.5)),
-                const SizedBox(height: 24),
+                        color: tfMuted, fontSize: 14.5, height: 1.55)),
+                const SizedBox(height: 20),
                 const Row(
                   children: [
-                    Text('Browse',
+                    Text('Browse pathways',
                         style: TextStyle(
-                            color: tfAccent,
-                            fontSize: 15,
+                            color: tfNavy,
+                            fontSize: 14,
                             fontWeight: FontWeight.w600)),
-                    SizedBox(width: 2),
-                    Icon(Icons.chevron_right, color: tfAccent, size: 20),
+                    SizedBox(width: 4),
+                    Icon(Icons.arrow_forward_rounded, color: tfNavy, size: 17),
                   ],
                 ),
               ],

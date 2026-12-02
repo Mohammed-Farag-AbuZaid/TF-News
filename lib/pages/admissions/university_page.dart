@@ -229,12 +229,16 @@ class _UniversityPageState extends State<UniversityPage> {
           FutureBuilder<PeerInsight?>(
             future: CommunityIntelligenceService.lookupUniversity(uni.uniId),
             builder: (_, pSnap) {
+              if (pSnap.connectionState == ConnectionState.waiting) {
+                return const SliverToBoxAdapter(child: SizedBox.shrink());
+              }
               final pi = pSnap.data;
-              if (pi == null) return const SliverToBoxAdapter(child: SizedBox.shrink());
               return SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(l.pad, 24, l.pad, 0),
-                  child: PeerRealityCard(insight: pi),
+                  child: pi != null
+                      ? PeerRealityCard(insight: pi)
+                      : AskAboutSubjectBanner(subjectName: uni.name),
                 ),
               );
             },

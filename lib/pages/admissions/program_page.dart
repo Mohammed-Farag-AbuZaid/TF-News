@@ -193,12 +193,16 @@ class _ProgramPageState extends State<ProgramPage> {
           FutureBuilder<PeerInsight?>(
             future: CommunityIntelligenceService.lookupProgram(p.key, p.name),
             builder: (_, pSnap) {
+              if (pSnap.connectionState == ConnectionState.waiting) {
+                return const SliverToBoxAdapter(child: SizedBox.shrink());
+              }
               final pi = pSnap.data;
-              if (pi == null) return const SliverToBoxAdapter(child: SizedBox.shrink());
               return SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(l.pad, 24, l.pad, 0),
-                  child: PeerRealityCard(insight: pi),
+                  child: pi != null
+                      ? PeerRealityCard(insight: pi)
+                      : AskAboutSubjectBanner(subjectName: p.name),
                 ),
               );
             },

@@ -240,6 +240,48 @@ class CommunityIntelligenceService {
     return list;
   }
 
+  static const List<String> _monthOrder = [
+    'jan', 'feb', 'mar', 'apr', 'may', 'jun',
+    'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+  ];
+
+  static int monthNumber(String label) {
+    final s = label.trim().toLowerCase();
+    if (s.length < 3) return -1;
+    final idx = _monthOrder.indexOf(s.substring(0, 3));
+    return idx >= 0 ? idx + 1 : -1;
+  }
+
+  static int monthsUntilTrigger(CalendarProgram p, DateTime now) {
+    var m = monthNumber(p.prepTriggerMonth);
+    if (m < 0 && p.peakMonths.isNotEmpty) {
+      m = monthNumber(p.peakMonths.first);
+    }
+    if (m < 0) return 99;
+    return (m - now.month + 12) % 12;
+  }
+
+  static bool isPrepareNow(CalendarProgram p, DateTime now) =>
+      monthsUntilTrigger(p, now) <= 1;
+
+  static List<CalendarProgram> upcomingPrepPrograms(
+    List<CalendarProgram> all,
+    DateTime now, {
+    int limit = 5,
+  }) {
+    final sorted = List<CalendarProgram>.from(all)
+      ..sort((a, b) {
+        final da = monthsUntilTrigger(a, now);
+        final db = monthsUntilTrigger(b, now);
+        final bucketA = da <= 2 ? da : 10 + da;
+        final bucketB = db <= 2 ? db : 10 + db;
+        final cmp = bucketA.compareTo(bucketB);
+        if (cmp != 0) return cmp;
+        return b.totalMentions.compareTo(a.totalMentions);
+      });
+    return sorted.take(limit).toList();
+  }
+
   static Future<RagAskResponse> askAdvisor(
     String query, {
     String lang = 'auto',
@@ -300,29 +342,13 @@ class PeerRealityCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: tfTealSoft,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: tfTealBorder),
-                      ),
-                      child: const Text(
-                        'Community Wisdom · Egypt',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: tfGood,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
+                  children: const [
+                    Text(
                       'Egyptian Student Peer Reality',
                       style: TextStyle(
                         fontFamily: 'Bricolage Grotesque',
@@ -332,11 +358,24 @@ class PeerRealityCard extends StatelessWidget {
                         letterSpacing: -0.4,
                       ),
                     ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Community Wisdom · Verified notes from Egyptian applicants',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: tfGood,
+                      ),
+                    ),
                   ],
                 ),
               ),
               TextButton(
-                onPressed: () => Get.toNamed('/advisor'),
+                onPressed: () => Get.toNamed(
+                  '/advisor',
+                  arguments:
+                      'What are the key tips, requirements, and hidden traps for Egyptian students applying to ${insight.name}?',
+                ),
                 child: const Text(
                   'Ask Advisor →',
                   style: TextStyle(
@@ -441,6 +480,86 @@ class PeerRealityCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class AskAboutSubjectBanner extends StatelessWidget {
+  final String subjectName;
+  const AskAboutSubjectBanner({super.key, required this.subjectName});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: tfPaper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tfHair),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A161A22), blurRadius: 4, offset: Offset(0, 1)),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final wide = c.maxWidth >= 560;
+          final copy = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Need Egyptian applicant tips for this route?',
+                style: TextStyle(
+                  fontFamily: 'Bricolage Grotesque',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: tfInk,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Search 118,432 Arabic & English community posts and official scholarship notes for "$subjectName" requirements, dead-ends, and student advice.',
+                style: const TextStyle(fontSize: 13.5, color: tfMuted, height: 1.5),
+              ),
+            ],
+          );
+          final cta = ElevatedButton.icon(
+            onPressed: () => Get.toNamed(
+              '/advisor',
+              arguments:
+                  'What do Egyptian students need to know to prepare and apply for $subjectName (requirements, deadlines, and common pitfalls)?',
+            ),
+            icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+            label: const Text('Ask Bilingual AI Advisor'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: tfNavy,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            ),
+          );
+          if (wide) {
+            return Row(
+              children: [
+                Expanded(child: copy),
+                const SizedBox(width: 20),
+                cta,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              copy,
+              const SizedBox(height: 14),
+              cta,
+            ],
+          );
+        },
       ),
     );
   }
