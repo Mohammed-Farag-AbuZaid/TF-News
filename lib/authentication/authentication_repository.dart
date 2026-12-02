@@ -7,10 +7,8 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
-import 'package:tf_news/authentication/login_screen.dart';
 import 'package:tf_news/authentication/user_controller.dart';
 import 'package:tf_news/data/opportunity.dart' show kTfApiBaseUrl;
-import 'package:tf_news/pages/home_page.dart';
 import 'package:tf_news/utils/exceptions/firebase_auth_exceptions.dart';
 import 'package:tf_news/utils/exceptions/firebase_exceptions.dart';
 import 'package:tf_news/utils/exceptions/formate_exceptions.dart';
@@ -188,8 +186,8 @@ class AuthenticationRepository extends GetxController {
     }
   }
 
-  /// Where to go after the app opens or after login.
-  Future<void> screenRedirect() async {
+  /// Syncs any active or redirected Firebase session silently without gating public routes.
+  Future<void> syncSessionSilently() async {
     if (kIsWeb) {
       try {
         final redir = await _auth.getRedirectResult();
@@ -210,22 +208,27 @@ class AuthenticationRepository extends GetxController {
     }
 
     if (user != null) {
+      var activeUser = user;
       try {
-        await user.reload();
-        user = _auth.currentUser ?? user;
+        await activeUser.reload();
+        activeUser = _auth.currentUser ?? activeUser;
       } catch (_) {}
-    }
-
-    if (user != null) {
-      await _ensureFirestoreProfile(user);
+      await _ensureFirestoreProfile(activeUser);
       try {
         await UserController.instance.fetchUserRecord();
       } catch (_) {}
-      await Future.microtask(() {});
-      Get.offAll(() => const HomeScreen());
+    }
+  }
+
+  /// Where to go after an explicit sign-in or registration flow.
+  Future<void> screenRedirect() async {
+    await syncSessionSilently();
+    final user = _auth.currentUser;
+    await Future.microtask(() {});
+    if (user != null) {
+      Get.offAllNamed('/');
     } else {
-      await Future.microtask(() {});
-      Get.offAll(() => const LoginScreen());
+      Get.offAllNamed('/login');
     }
   }
 
@@ -393,7 +396,7 @@ class AuthenticationRepository extends GetxController {
       }
       await _auth.signOut();
       await Future.microtask(() {});
-      Get.offAll(() => const LoginScreen());
+      Get.offAllNamed('/');
     } on FirebaseAuthException catch (e) {
       throw TFirebaseAuthException(e.code).message;
     } on FirebaseException catch (e) {

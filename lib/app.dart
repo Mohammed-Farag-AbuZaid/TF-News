@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tf_news/authentication/authentication_repository.dart';
+import 'package:tf_news/authentication/login_screen.dart';
 import 'package:tf_news/bindings/general_bindings.dart';
 import 'package:tf_news/data/opportunity.dart';
 import 'package:tf_news/pages/admissions/admissions_page.dart';
@@ -14,7 +15,6 @@ import 'package:tf_news/pages/calendar_page.dart';
 import 'package:tf_news/pages/opportunities_page.dart';
 import 'package:tf_news/pages/home_page.dart';
 import 'package:tf_news/pages/opportunity_page.dart';
-import 'package:tf_news/utils/constants/colors.dart';
 import 'package:tf_news/utils/theme/theme.dart';
 import 'package:tf_news/utils/ui/tf_ui.dart';
 
@@ -30,14 +30,7 @@ class _AppState extends State<App> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // A refreshed or shared link (for example /study/universities) keeps its
-      // page when the user is already signed in. Before, every refresh threw the
-      // user back to the home page.
-      final user = AuthenticationRepository.instance.authUser;
-      final route = Get.currentRoute;
-      final onDeepLink = route.isNotEmpty && route != '/';
-      if (onDeepLink && user != null) return;
-      AuthenticationRepository.instance.screenRedirect();
+      AuthenticationRepository.instance.syncSessionSilently();
     });
   }
 
@@ -77,9 +70,11 @@ class _AppState extends State<App> {
       getPages: [
         GetPage(
           name: '/',
-          page: () => const Scaffold(
-            body: Center(child: CircularProgressIndicator(color: TColors.primary)),
-          ),
+          page: () => const HomeScreen(),
+        ),
+        GetPage(
+          name: '/login',
+          page: () => const LoginScreen(),
         ),
         GetPage(
           name: '/opportunity/:id',

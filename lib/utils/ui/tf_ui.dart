@@ -72,7 +72,7 @@ class TfScrollBehavior extends MaterialScrollBehavior {
 // Navigation helpers
 // ---------------------------------------------------------------------------
 
-void tfGoHome() => Get.offAllNamed('/HomeScreen');
+void tfGoHome() => Get.offAllNamed('/');
 
 /// Back if there is a page to go back to, otherwise home
 /// (a shared link opens a page with no history).

@@ -1,9 +1,8 @@
 // lib/authentication/auth_kit.dart
 // Shared frame and input style for the sign-in / account screens.
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import 'package:tf_news/utils/constants/image_strings.dart';
 import 'package:tf_news/utils/ui/tf_minimal.dart';
+import 'package:tf_news/utils/ui/tf_ui.dart' show tfGoBack;
 
 /// Calm Alabaster page with centred Crisp White sheet (no top bar, mobile-first).
 class AuthFrame extends StatelessWidget {
@@ -58,7 +57,7 @@ class AuthFrame extends StatelessWidget {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
-                          onPressed: () => Get.back(),
+                          onPressed: () => tfGoBack(context),
                           style: TextButton.styleFrom(
                             foregroundColor: tfAccent,
                             padding: EdgeInsets.zero,
@@ -77,10 +76,39 @@ class AuthFrame extends StatelessWidget {
                       const SizedBox(height: 10),
                     ],
                     if (showLogo)
-                      const Image(
-                        height: 42,
-                        alignment: Alignment.centerLeft,
-                        image: AssetImage(TImages.tfLogo),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: tfNavy,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'TF',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'TF News',
+                            style: TextStyle(
+                              fontFamily: 'Bricolage Grotesque',
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              color: tfInk,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                        ],
                       )
                     else
                       const Text(

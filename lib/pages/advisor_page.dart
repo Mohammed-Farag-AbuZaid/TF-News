@@ -368,6 +368,8 @@ class _AdvisorPageState extends State<AdvisorPage> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: tfNavy,
                   foregroundColor: Colors.white,
+                  disabledBackgroundColor: tfNavy.withValues(alpha: 0.72),
+                  disabledForegroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -402,16 +404,29 @@ class _AdvisorPageState extends State<AdvisorPage> {
             runSpacing: 8,
             children: [
               for (final s in _starters)
-                ActionChip(
-                  onPressed: _loading ? null : () => _ask(s.$2),
-                  backgroundColor: tfTile,
-                  side: const BorderSide(color: tfHair),
-                  label: Text(
-                    s.$1,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: tfInk,
-                      fontWeight: FontWeight.w500,
+                InkWell(
+                  onTap: _loading ? null : () => _ask(s.$2),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: tfTile,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: tfHair),
+                    ),
+                    child: Directionality(
+                      textDirection: RegExp(r'[\u0600-\u06FF]').hasMatch(s.$1)
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
+                      child: Text(
+                        s.$1,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: tfInk,
+                          fontWeight: FontWeight.w500,
+                          height: 1.4,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -601,91 +616,129 @@ class _AdvisorPageState extends State<AdvisorPage> {
             style: TextStyle(fontSize: 12.5, color: tfMuted),
           ),
           const SizedBox(height: 12),
-          for (final c in citations)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: tfCanvas,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: tfHair),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: tfPaper,
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(color: tfHair),
-                        ),
-                        child: Text(
-                          '[${c.rank}] ${c.tierBadge}',
-                          style: const TextStyle(
-                            fontFamily: 'JetBrains Mono',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: tfNavy,
+          for (final c in citations) ...[
+            Builder(builder: (_) {
+              final cleaned = _cleanCitationExcerpt(c.excerpt);
+              final uniqueUrls = _dedupeUrls(c.urls);
+              return Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: tfCanvas,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: tfHair),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: tfPaper,
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(color: tfHair),
+                          ),
+                          child: Text(
+                            '[${c.rank}] ${c.tierBadge}',
+                            style: const TextStyle(
+                              fontFamily: 'JetBrains Mono',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: tfNavy,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          c.sourceName,
-                          style: const TextStyle(fontSize: 12, color: tfMuted),
-                          overflow: TextOverflow.ellipsis,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            c.sourceName,
+                            style: const TextStyle(fontSize: 12, color: tfMuted),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (c.title.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        c.title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: tfInk,
                         ),
                       ),
                     ],
-                  ),
-                  if (c.title.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      c.title,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: tfInk,
+                    if (cleaned.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        cleaned,
+                        style: const TextStyle(fontSize: 13, color: tfMuted, height: 1.5),
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: 4),
-                  Text(
-                    c.excerpt,
-                    style: const TextStyle(fontSize: 13, color: tfMuted, height: 1.5),
-                  ),
-                  if (c.urls.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 4,
-                      children: [
-                        for (final u in c.urls.take(2))
-                          InkWell(
-                            onTap: () => CommunityIntelligenceService.openUrl(u),
-                            child: Text(
-                              u,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: tfNavy,
-                                decoration: TextDecoration.underline,
+                    ],
+                    if (uniqueUrls.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        children: [
+                          for (final u in uniqueUrls.take(2))
+                            InkWell(
+                              onTap: () => CommunityIntelligenceService.openUrl(u),
+                              child: Text(
+                                u,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: tfNavy,
+                                  decoration: TextDecoration.underline,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ),
+                ),
+              );
+            }),
+          ],
         ],
       ),
     );
+  }
+
+  String _cleanCitationExcerpt(String raw) {
+    var s = raw
+        .replaceAll(RegExp(r'#{1,6}\s*'), '')
+        .replaceAll(RegExp(r'\*\*|\_\_|`'), '')
+        .replaceAll(RegExp(r'^\s*[-*•]+\s*', multiLine: true), '· ')
+        .replaceAll(RegExp(r'\s*\|\s*'), ' · ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (s.length > 260) {
+      final cut = s.lastIndexOf(' ', 260);
+      s = '${s.substring(0, cut > 140 ? cut : 260).trimRight()}…';
+    }
+    return s;
+  }
+
+  List<String> _dedupeUrls(List<String> rawUrls) {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final raw in rawUrls) {
+      final noHash = raw.split('#').first.trim();
+      if (noHash.isEmpty) continue;
+      final key = noHash.endsWith('/') && noHash.length > 8
+          ? noHash.substring(0, noHash.length - 1)
+          : noHash;
+      if (seen.add(key.toLowerCase())) {
+        out.add(noHash);
+      }
+    }
+    return out;
   }
 
   Widget _blindSpotsCard(List<RagBlindSpot> spots, bool isRtl) {

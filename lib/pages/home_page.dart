@@ -1364,6 +1364,50 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ];
 
+    Widget portalCard((String, String, String) p) {
+      return InkWell(
+        onTap: () => CommunityIntelligenceService.openUrl(p.$3),
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: tfPaper,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: tfHair),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      p.$1,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: tfNavy,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.open_in_new_rounded, size: 14, color: tfMuted),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                p.$2,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: tfMuted,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(small ? 16 : 20),
@@ -1385,57 +1429,27 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              for (final p in portals)
-                SizedBox(
-                  width: wide ? 248 : double.infinity,
-                  child: InkWell(
-                    onTap: () => CommunityIntelligenceService.openUrl(p.$3),
-                    borderRadius: BorderRadius.circular(9),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: tfPaper,
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(color: tfHair),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  p.$1,
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: tfNavy,
-                                  ),
-                                ),
-                              ),
-                              const Icon(Icons.open_in_new_rounded, size: 14, color: tfMuted),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            p.$2,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: tfMuted,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          if (wide)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < portals.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 12),
+                    Expanded(child: portalCard(portals[i])),
+                  ],
+                ],
+              ),
+            )
+          else
+            Column(
+              children: [
+                for (var i = 0; i < portals.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  portalCard(portals[i]),
+                ],
+              ],
+            ),
         ],
       ),
     );

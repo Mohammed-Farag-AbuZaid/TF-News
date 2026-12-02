@@ -17,6 +17,7 @@ class LoginScreen extends StatelessWidget {
     final controller = Get.put(LoginController());
     return Obx(
       () => AuthFrame(
+        showBack: true,
         showLogo: true,
         title: controller.isRegisterMode.value
             ? 'Create your TF Passport'
