@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tf_news/authentication/admissions_models.dart';
 import 'package:tf_news/authentication/admissions_repository.dart';
+import 'package:tf_news/data/community_intelligence_service.dart';
 import 'package:tf_news/pages/admissions/ad_kit.dart';
 import 'package:tf_news/utils/ui/tf_minimal.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -225,6 +226,19 @@ class _UniversityPageState extends State<UniversityPage> {
                 }),
               ],
             ),
+          FutureBuilder<PeerInsight?>(
+            future: CommunityIntelligenceService.lookupUniversity(uni.uniId),
+            builder: (_, pSnap) {
+              final pi = pSnap.data;
+              if (pi == null) return const SliverToBoxAdapter(child: SizedBox.shrink());
+              return SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(l.pad, 24, l.pad, 0),
+                  child: PeerRealityCard(insight: pi),
+                ),
+              );
+            },
+          ),
           l.gap(24),
           l.box(const AdNote(
               'Details are copied from official sources, with the source linked next to each passage. Always confirm deadlines on the official site before applying.')),

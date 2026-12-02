@@ -46,6 +46,7 @@ flutter:
     - assets/images/user/
     - assets/loading/
     - assets/logos/
+    - assets/data/
 
   fonts:
     - family: Poppins

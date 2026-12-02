@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:tf_news/authentication/admissions_models.dart';
 import 'package:tf_news/authentication/admissions_programs.dart';
 import 'package:tf_news/authentication/admissions_repository.dart';
+import 'package:tf_news/data/community_intelligence_service.dart';
 import 'package:tf_news/pages/admissions/ad_kit.dart';
 import 'package:tf_news/pages/admissions/university_page.dart' show CoverageBadge;
 import 'package:tf_news/utils/ui/tf_minimal.dart';
@@ -189,6 +190,19 @@ class _ProgramPageState extends State<ProgramPage> {
                 }),
               ],
             ),
+          FutureBuilder<PeerInsight?>(
+            future: CommunityIntelligenceService.lookupProgram(p.key, p.name),
+            builder: (_, pSnap) {
+              final pi = pSnap.data;
+              if (pi == null) return const SliverToBoxAdapter(child: SizedBox.shrink());
+              return SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(l.pad, 24, l.pad, 0),
+                  child: PeerRealityCard(insight: pi),
+                ),
+              );
+            },
+          ),
           l.gap(24),
           l.box(const AdNote(
               'Requirements and deadlines can differ by university. Open one to see the official details and the source link. Always confirm on the official site before applying.')),

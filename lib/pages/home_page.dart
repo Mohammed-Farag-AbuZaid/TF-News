@@ -407,6 +407,8 @@ class _HomeScreenState extends State<HomeScreen> {
           runSpacing: 6,
           children: [
             _navChip('Admissions', '/study'),
+            _navChip('Ask Advisor', '/advisor'),
+            _navChip('Calendar', '/calendar'),
             _navChip('Directories', '/directories'),
             _navChip('Bulletins', '/bulletins'),
             _navChip('Universities', '/study/universities'),

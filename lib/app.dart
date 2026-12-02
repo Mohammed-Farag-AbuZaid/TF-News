@@ -9,6 +9,8 @@ import 'package:tf_news/pages/admissions/programs_page.dart';
 import 'package:tf_news/pages/admissions/program_page.dart';
 import 'package:tf_news/pages/admissions/university_page.dart';
 import 'package:tf_news/pages/admissions/way_page.dart';
+import 'package:tf_news/pages/advisor_page.dart';
+import 'package:tf_news/pages/calendar_page.dart';
 import 'package:tf_news/pages/opportunities_page.dart';
 import 'package:tf_news/pages/home_page.dart';
 import 'package:tf_news/pages/opportunity_page.dart';
@@ -108,6 +110,8 @@ class _AppState extends State<App> {
         GetPage(name: '/study/programs', page: () => const ProgramsPage()),
         GetPage(name: '/directories', page: () => const DirectoriesPage()),
         GetPage(name: '/bulletins', page: () => const BulletinsPage()),
+        GetPage(name: '/advisor', page: () => const AdvisorPage()),
+        GetPage(name: '/calendar', page: () => const CalendarPage()),
         GetPage(name: '/admissions/program/:key', page: () => const ProgramPage()),
         // The 4 home cards. Only the "study" section (Scholarships & Admissions)
         // opens the new Admissions pages; the other three are unchanged.
