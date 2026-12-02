@@ -446,15 +446,32 @@ class _CalendarRow extends StatelessWidget {
                   ),
                 ),
               ),
-              for (final u in program.topUrls.take(2))
+              for (final u in _displayUrls(program.topUrls))
                 InkWell(
                   onTap: () => CommunityIntelligenceService.openUrl(u),
-                  child: Text(
-                    u,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: tfMuted,
-                      decoration: TextDecoration.underline,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: tfTile,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: tfHair),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _hostLabel(u),
+                          style: const TextStyle(
+                            fontFamily: 'JetBrains Mono',
+                            fontSize: 11.5,
+                            color: tfNavy,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.open_in_new_rounded, size: 12, color: tfMuted),
+                      ],
                     ),
                   ),
                 ),
@@ -463,5 +480,38 @@ class _CalendarRow extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static List<String> _displayUrls(List<String> urls) {
+    const blockedHosts = [
+      't.me',
+      'whatsapp.com',
+      'chat.whatsapp.com',
+      'linktr.ee',
+      'facebook.com',
+      'fb.me',
+      'instagram.com',
+      'youtube.com',
+      'youtu.be',
+      'bit.ly',
+      'goo.gl',
+      'forms.gle',
+      'docs.google.com',
+    ];
+    final out = <String>[];
+    for (final u in urls) {
+      final host = (Uri.tryParse(u)?.host ?? '').toLowerCase();
+      if (host.isEmpty) continue;
+      final noisy = blockedHosts.any((b) => host == b || host.endsWith('.$b'));
+      if (noisy) continue;
+      out.add(u);
+      if (out.length >= 2) break;
+    }
+    return out;
+  }
+
+  static String _hostLabel(String rawUrl) {
+    final host = (Uri.tryParse(rawUrl)?.host ?? rawUrl).trim();
+    return host.startsWith('www.') ? host.substring(4) : host;
   }
 }

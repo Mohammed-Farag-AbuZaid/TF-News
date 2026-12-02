@@ -714,6 +714,9 @@ class _AdvisorPageState extends State<AdvisorPage> {
     var s = raw
         .replaceAll(RegExp(r'#{1,6}\s*'), '')
         .replaceAll(RegExp(r'\*\*|\_\_|`'), '')
+        .replaceAll(RegExp(r"""\['"""), '')
+        .replaceAll(RegExp(r"""'\]"""), '')
+        .replaceAll(RegExp(r"""',\s*'"""), ' · ')
         .replaceAll(RegExp(r'^\s*[-*•]+\s*', multiLine: true), '· ')
         .replaceAll(RegExp(r'\s*\|\s*'), ' · ')
         .replaceAll(RegExp(r'\s+'), ' ')
@@ -750,31 +753,35 @@ class _AdvisorPageState extends State<AdvisorPage> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFEBD4B0)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Egyptian Applicant Blind Spots & Traps',
-            style: TextStyle(
-              fontFamily: 'Bricolage Grotesque',
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: tfInk,
+      child: Directionality(
+        textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isRtl
+                  ? 'نقاط عمى وعقبات شائعة للطلاب المصريين'
+                  : 'Egyptian Applicant Blind Spots & Traps',
+              style: const TextStyle(
+                fontFamily: 'Bricolage Grotesque',
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: tfInk,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Common administrative, portal, and documentation bottlenecks reported by past Egyptian applicants.',
-            style: TextStyle(fontSize: 12.5, color: tfMuted),
-          ),
-          const SizedBox(height: 12),
-          for (final b in spots)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Directionality(
-                textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
+            const SizedBox(height: 4),
+            Text(
+              isRtl
+                  ? 'أبرز العقبات الإدارية ومشاكل البوابات والأوراق التي واجهها المتقدمون المصريون سابقاً.'
+                  : 'Common administrative, portal, and documentation bottlenecks reported by past Egyptian applicants.',
+              style: const TextStyle(fontSize: 12.5, color: tfMuted),
+            ),
+            const SizedBox(height: 12),
+            for (final b in spots)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       isRtl && b.titleAr.isNotEmpty ? b.titleAr : b.titleEn,
@@ -805,8 +812,8 @@ class _AdvisorPageState extends State<AdvisorPage> {
                   ],
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -66,7 +66,7 @@ class CalendarProgram {
         activeYears: _intVal(j['active_years']),
         peakMonths: _strList(j['peak_months']),
         prepTriggerMonth: (j['recommended_prep_trigger_month'] ?? '').toString(),
-        topUrls: _strList(j['top_urls']),
+        topUrls: _urlList(j['top_urls']),
       );
 }
 
@@ -171,6 +171,29 @@ List<String> _strList(dynamic v) {
     for (final e in v)
       if (e != null && e.toString().trim().isNotEmpty) e.toString().trim(),
   ];
+}
+
+List<String> _urlList(dynamic v) {
+  if (v is! Iterable) return const [];
+  final seen = <String>{};
+  final out = <String>[];
+  for (final e in v) {
+    String raw = '';
+    if (e is Map) {
+      raw = (e['url'] ?? '').toString().trim();
+    } else if (e != null) {
+      raw = e.toString().trim();
+    }
+    if (!raw.startsWith('http://') && !raw.startsWith('https://')) continue;
+    final clean = raw.split('#').first.trim();
+    final key = clean.endsWith('/') && clean.length > 8
+        ? clean.substring(0, clean.length - 1)
+        : clean;
+    if (seen.add(key.toLowerCase())) {
+      out.add(clean);
+    }
+  }
+  return out;
 }
 
 int _intVal(dynamic v) {
